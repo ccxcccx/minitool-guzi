@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>谷子收藏 · 痛包工坊</title>
+  <style>
+    /* 首屏关键样式：JS 未运行时也可见标题、用途与稳定骨架 */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    [hidden] { display: none !important; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: #FFF6F0;
+      color: #3A2E2E;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .app-header {
+      padding: calc(var(--content-top, var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) + 12px) 16px 8px;
+      background: #FFF6F0;
+    }
+    .app-header h1 { font-size: 22px; font-weight: 700; color: #E8506E; letter-spacing: 1px; }
+    .app-header .subtitle { margin-top: 4px; font-size: 13px; color: #9A8686; }
+    .tabs { display: flex; margin: 8px 16px 0; border-bottom: 1px solid #F3DFD8; }
+    .tabs .tab {
+      flex: 1; padding: 10px 0; font-size: 15px; color: #9A8686;
+      background: none; border: none; border-bottom: 2px solid transparent;
+      font-family: inherit; cursor: pointer;
+    }
+    .tabs .tab.active { color: #E8506E; font-weight: 600; border-bottom-color: #E8506E; }
+    main { padding: 12px 16px 32px; }
+    #collect-status, #bag-status { margin-top: 12px; font-size: 13px; color: #9A8686; min-height: 18px; }
+  </style>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>谷子收藏 · 痛包工坊</h1>
+    <p class="subtitle">收纳吧唧亚克力，排一只专属痛包</p>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="功能切换">
+    <button id="tab-collect" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="view-collect">藏品库</button>
+    <button id="tab-bag" class="tab" type="button" role="tab" aria-selected="false" aria-controls="view-bag">痛包工坊</button>
+  </nav>
+
+  <main>
+    <!-- 藏品库 -->
+    <section id="view-collect" role="tabpanel" aria-labelledby="tab-collect">
+      <div class="stats" id="stats" aria-live="polite">
+        <div class="stat"><b id="stat-styles">0</b><span>款</span></div>
+        <div class="stat"><b id="stat-pieces">0</b><span>件</span></div>
+        <div class="stat"><b id="stat-value">¥0</b><span>估值</span></div>
+      </div>
+      <div class="toolbar">
+        <input id="search-input" class="search" type="text" placeholder="搜索名称 / 系列…" maxlength="24" autocomplete="off" />
+        <button id="btn-add" class="btn btn-primary" type="button">＋ 添加谷子</button>
+      </div>
+      <div id="item-grid" class="item-grid" aria-busy="true"></div>
+      <p id="collect-status" role="status">正在读取收藏…</p>
+    </section>
+
+    <!-- 痛包工坊 -->
+    <section id="view-bag" role="tabpanel" aria-labelledby="tab-bag" hidden>
+      <div class="bag-stage">
+        <div id="bag-box" class="bag-box style-pink" aria-label="痛包排版区">
+          <div id="bag-items" class="bag-items"></div>
+          <div class="window-frame"></div>
+        </div>
+      </div>
+      <div class="style-row" id="style-row" role="group" aria-label="痛包样式">
+        <button class="style-chip active" data-style="pink" type="button">樱粉</button>
+        <button class="style-chip" data-style="black" type="button">曜黑</button>
+        <button class="style-chip" data-style="cream" type="button">奶油</button>
+      </div>
+      <div class="bag-actions">
+        <button id="btn-shrink" class="btn btn-ghost" type="button" disabled>缩小</button>
+        <button id="btn-grow" class="btn btn-ghost" type="button" disabled>放大</button>
+        <button id="btn-rotate" class="btn btn-ghost" type="button" disabled>旋转</button>
+        <button id="btn-remove" class="btn btn-ghost danger" type="button" disabled>移除</button>
+        <button id="btn-clear" class="btn btn-ghost" type="button">清空</button>
+      </div>
+      <div class="export-row">
+        <button id="btn-export" class="btn btn-primary wide" type="button" disabled>保存痛包图到相册</button>
+      </div>
+      <p id="bag-status" role="status">点击下方谷子加入痛包，拖动摆放；选中后可缩放旋转。</p>
+      <div class="tray-wrap">
+        <p class="tray-title">我的谷子（点击加入）</p>
+        <div id="tray" class="tray"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 添加 / 编辑弹窗 -->
+  <div id="item-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h2 id="modal-title">添加谷子</h2>
+      <label class="field">
+        <span>名称 <em>*</em></span>
+        <input id="f-name" type="text" maxlength="24" placeholder="如：吧唧 · xx 生日款" autocomplete="off" />
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>分类</span>
+          <select id="f-cat">
+            <option>吧唧</option><option>亚克力</option><option>立牌</option>
+            <option>毛绒</option><option>透卡</option><option>色纸</option><option>其他</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>系列 / IP</span>
+          <input id="f-series" type="text" maxlength="24" placeholder="可选" autocomplete="off" />
+        </label>
+      </div>
+      <div class="field-row">
+        <label class="field">
+          <span>单价（元）</span>
+          <input id="f-price" type="number" inputmode="decimal" min="0" max="99999" step="0.01" placeholder="0" />
+        </label>
+        <label class="field">
+          <span>数量</span>
+          <input id="f-qty" type="number" inputmode="numeric" min="1" max="999" step="1" value="1" />
+        </label>
+      </div>
+      <label class="field">
+        <span>备注</span>
+        <input id="f-note" type="text" maxlength="60" placeholder="可选，如收价、状态" autocomplete="off" />
+      </label>
+      <div class="field">
+        <span>照片</span>
+        <div class="photo-row">
+          <div id="f-preview" class="photo-preview empty">无<br />照片</div>
+          <div class="photo-btns">
+            <button id="btn-pick" class="btn btn-ghost" type="button">选择照片</button>
+            <button id="btn-clear-photo" class="btn btn-ghost" type="button" hidden>清除照片</button>
+          </div>
+        </div>
+        <input id="f-file" type="file" accept="image/*" hidden />
+      </div>
+      <p id="modal-error" class="modal-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button id="btn-delete" class="btn btn-ghost danger" type="button" hidden>删除</button>
+        <span class="spacer"></span>
+        <button id="btn-cancel" class="btn btn-ghost" type="button">取消</button>
+        <button id="btn-save" class="btn btn-primary" type="button">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script defer src="./app.js"></script>
+</body>
+</html>
